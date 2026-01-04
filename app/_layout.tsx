@@ -1,24 +1,36 @@
+// This MUST be the first import - provides crypto.getRandomValues polyfill
+import 'react-native-get-random-values';
+
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { useConversationsStore, useProviderStore } from '../src/store';
 
 export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
+  ErrorBoundary
 } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
   initialRouteName: '(tabs)',
 };
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
+// Custom dark theme for MyLLM
+const MyLLMDarkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: '#000000',
+    card: '#1C1C1E',
+    border: '#38383A',
+    primary: '#0A84FF',
+  },
+};
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -27,32 +39,52 @@ export default function RootLayout() {
     ...FontAwesome.font,
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
+  const initializeProviders = useProviderStore((state) => state.initialize);
+  const initializeConversations = useConversationsStore((state) => state.initialize);
+
   useEffect(() => {
     if (error) throw error;
   }, [error]);
 
   useEffect(() => {
     if (loaded) {
-      SplashScreen.hideAsync();
+      // Initialize stores
+      Promise.all([
+        initializeProviders(),
+        initializeConversations(),
+      ]).then(() => {
+        SplashScreen.hideAsync();
+      });
     }
-  }, [loaded]);
+  }, [loaded, initializeProviders, initializeConversations]);
 
   if (!loaded) {
     return null;
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
-
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+    <ThemeProvider value={MyLLMDarkTheme}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="chat/[id]"
+          options={{
+            headerShown: true,
+            headerStyle: { backgroundColor: '#1C1C1E' },
+            headerTintColor: '#FFFFFF',
+            title: 'Chat',
+          }}
+        />
+        <Stack.Screen
+          name="settings/provider/[id]"
+          options={{
+            presentation: 'modal',
+            headerShown: true,
+            headerStyle: { backgroundColor: '#1C1C1E' },
+            headerTintColor: '#FFFFFF',
+            title: 'Provider Settings',
+          }}
+        />
       </Stack>
     </ThemeProvider>
   );
