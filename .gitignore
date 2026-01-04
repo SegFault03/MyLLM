@@ -61,3 +61,7 @@ coverage/
 # Secrets (never commit API keys!)
 secrets.json
 *.secret
+
+# Development assets (not for repo)
+app-icon.png
+app_screenshots/
