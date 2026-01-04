@@ -2,8 +2,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+    ActivityIndicator,
     ScrollView,
     StyleSheet,
     Text,
@@ -13,6 +14,7 @@ import {
 
 import { ProviderCard } from '../../src/components';
 import { getAllProviders, getProvider } from '../../src/providers/registry';
+import * as UpdateService from '../../src/services/updateService';
 import { useProviderStore } from '../../src/store';
 import Theme from '../../src/theme';
 
@@ -36,6 +38,36 @@ export default function SettingsScreen() {
         : Theme.primary[500];
 
     const configuredCount = Object.values(hasApiKey).filter(Boolean).length;
+
+    // Update check state
+    const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+    const [updateStatus, setUpdateStatus] = useState<UpdateService.UpdateStatus | null>(null);
+    const currentVersion = UpdateService.getCurrentVersion();
+
+    const handleCheckUpdate = useCallback(async () => {
+        setIsCheckingUpdate(true);
+        try {
+            const status = await UpdateService.checkForUpdate(true);
+            setUpdateStatus(status);
+        } finally {
+            setIsCheckingUpdate(false);
+        }
+    }, []);
+
+    const handleDownloadUpdate = useCallback(() => {
+        if (updateStatus?.releaseInfo?.downloadUrl) {
+            UpdateService.downloadUpdate(updateStatus.releaseInfo.downloadUrl);
+        } else if (updateStatus?.releaseInfo?.htmlUrl) {
+            UpdateService.openReleasePage(updateStatus.releaseInfo.htmlUrl);
+        }
+    }, [updateStatus]);
+
+    const handleSkipVersion = useCallback(async () => {
+        if (updateStatus?.latestVersion) {
+            await UpdateService.skipVersion(updateStatus.latestVersion);
+            setUpdateStatus(null);
+        }
+    }, [updateStatus]);
 
     return (
         <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -116,7 +148,53 @@ export default function SettingsScreen() {
                         <Ionicons name="chatbubbles" size={28} color="#FFFFFF" />
                     </LinearGradient>
                     <Text style={styles.appName}>MyLLM</Text>
-                    <Text style={styles.appVersion}>Version 1.0.0</Text>
+                    <Text style={styles.appVersion}>Version {currentVersion}</Text>
+
+                    {/* Update Check Section */}
+                    <TouchableOpacity
+                        style={styles.updateCheckButton}
+                        onPress={handleCheckUpdate}
+                        disabled={isCheckingUpdate}
+                    >
+                        {isCheckingUpdate ? (
+                            <ActivityIndicator size="small" color={Theme.primary[500]} />
+                        ) : (
+                            <Ionicons name="refresh" size={18} color={Theme.primary[500]} />
+                        )}
+                        <Text style={styles.updateCheckText}>
+                            {isCheckingUpdate ? 'Checking...' : 'Check for Updates'}
+                        </Text>
+                    </TouchableOpacity>
+
+                    {/* Update Status */}
+                    {updateStatus && (
+                        <View style={[
+                            styles.updateStatusCard,
+                            updateStatus.isUpdateAvailable ? styles.updateAvailable : styles.updateCurrent
+                        ]}>
+                            <Ionicons
+                                name={updateStatus.isUpdateAvailable ? 'arrow-up-circle' : 'checkmark-circle'}
+                                size={20}
+                                color={updateStatus.isUpdateAvailable ? Theme.primary[500] : Theme.semantic.success}
+                            />
+                            <Text style={styles.updateStatusText}>
+                                {updateStatus.isUpdateAvailable
+                                    ? `Update available: v${updateStatus.latestVersion}`
+                                    : 'You\'re on the latest version'}
+                            </Text>
+                            {updateStatus.isUpdateAvailable && (
+                                <View style={styles.updateActions}>
+                                    <TouchableOpacity style={styles.skipButton} onPress={handleSkipVersion}>
+                                        <Text style={styles.skipButtonText}>Skip</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.downloadButton} onPress={handleDownloadUpdate}>
+                                        <Text style={styles.downloadButtonText}>Download</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </View>
+                    )}
+
                     <Text style={styles.appDescription}>
                         Your personal AI chat companion.{'\n'}
                         Bring your own API keys, chat privately.
@@ -296,6 +374,77 @@ const styles = StyleSheet.create({
         color: Theme.colors.textSecondary,
         fontSize: Theme.typography.fontSize.xs,
         fontWeight: '500',
+    },
+    // Update check styles
+    updateCheckButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: Theme.spacing.sm,
+        marginTop: Theme.spacing.lg,
+        paddingVertical: Theme.spacing.sm,
+        paddingHorizontal: Theme.spacing.lg,
+        borderRadius: Theme.borderRadius.md,
+        borderWidth: 1,
+        borderColor: Theme.primary[500] + '40',
+        backgroundColor: Theme.primary[500] + '10',
+    },
+    updateCheckText: {
+        color: Theme.primary[500],
+        fontSize: Theme.typography.fontSize.sm,
+        fontWeight: '500',
+    },
+    updateStatusCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: Theme.spacing.sm,
+        marginTop: Theme.spacing.md,
+        padding: Theme.spacing.md,
+        borderRadius: Theme.borderRadius.md,
+        width: '100%',
+    },
+    updateAvailable: {
+        backgroundColor: Theme.primary[500] + '15',
+        borderWidth: 1,
+        borderColor: Theme.primary[500] + '30',
+    },
+    updateCurrent: {
+        backgroundColor: Theme.semantic.success + '15',
+        borderWidth: 1,
+        borderColor: Theme.semantic.success + '30',
+    },
+    updateStatusText: {
+        flex: 1,
+        color: Theme.colors.textPrimary,
+        fontSize: Theme.typography.fontSize.sm,
+    },
+    updateActions: {
+        flexDirection: 'row',
+        gap: Theme.spacing.sm,
+        width: '100%',
+        marginTop: Theme.spacing.sm,
+    },
+    skipButton: {
+        paddingVertical: Theme.spacing.xs,
+        paddingHorizontal: Theme.spacing.md,
+    },
+    skipButtonText: {
+        color: Theme.colors.textSecondary,
+        fontSize: Theme.typography.fontSize.sm,
+    },
+    downloadButton: {
+        flex: 1,
+        backgroundColor: Theme.primary[500],
+        paddingVertical: Theme.spacing.sm,
+        paddingHorizontal: Theme.spacing.md,
+        borderRadius: Theme.borderRadius.sm,
+        alignItems: 'center',
+    },
+    downloadButtonText: {
+        color: '#FFFFFF',
+        fontSize: Theme.typography.fontSize.sm,
+        fontWeight: '600',
     },
     bottomSpacer: {
         height: Theme.spacing.xxxl,
