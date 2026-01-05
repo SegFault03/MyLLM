@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MyLLM",
-    "slug": "MyLLM",
+    "slug": "myllm-ecn3xek2tntd-mgqdhcw5",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -22,7 +22,8 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.segfault03.MyLLM"
     },
     "web": {
       "bundler": "metro",
@@ -34,6 +35,13 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c4526bbc-4dd6-4781-a04c-5e06437f8599"
+      }
+    },
+    "owner": "segfault03-public"
   }
 }
