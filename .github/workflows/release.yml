@@ -1,5 +1,6 @@
 name: Build and Release APK
-
+permissions:
+  contents: write
 on:
     push:
         tags:
